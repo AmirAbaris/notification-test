@@ -1,98 +1,322 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useEffect } from "react";
+import {
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+} from "react-native";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { HelloWave } from "@/components/hello-wave";
+import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
+import useNotifications from "@/hooks/useNotifications";
+import { Link } from "expo-router";
 
 export default function HomeScreen() {
+  const {
+    expoPushToken,
+    isRegistered,
+    scheduledNotifications,
+    lastNotification,
+    registerForPushNotifications,
+    sendImmediateNotification,
+    sendScheduledNotification,
+    cancelAllNotifications,
+    sendPushNotification,
+    refreshScheduledNotifications,
+    isLoading,
+    error,
+  } = useNotifications();
+
+  // Auto-register for push notifications on mount
+  useEffect(() => {
+    if (!isRegistered && !isLoading) {
+      registerForPushNotifications();
+    }
+  }, [isRegistered, isLoading, registerForPushNotifications]);
+
+  const handleSendImmediateNotification = async () => {
+    try {
+      await sendImmediateNotification({
+        title: "Immediate Notification",
+        body: "This notification was sent immediately!",
+        data: { type: "immediate" },
+      });
+      Alert.alert("Success", "Immediate notification sent!");
+    } catch (error) {
+      Alert.alert("Error", "Failed to send notification");
+    }
+  };
+
+  const handleSendScheduledNotification = async () => {
+    try {
+      await sendScheduledNotification(
+        {
+          title: "Scheduled Notification",
+          body: "This notification was scheduled for 5 seconds from now!",
+          data: { type: "scheduled" },
+        },
+        5
+      );
+      Alert.alert("Success", "Scheduled notification for 5 seconds!");
+    } catch (error) {
+      Alert.alert("Error", "Failed to schedule notification");
+    }
+  };
+
+  const handleSendHighPriorityNotification = async () => {
+    try {
+      await sendImmediateNotification({
+        title: "High Priority Alert!",
+        body: "This is a high priority notification with vibration",
+        priority: "high",
+        data: { type: "high-priority" },
+      });
+      Alert.alert("Success", "High priority notification sent!");
+    } catch (error) {
+      Alert.alert("Error", "Failed to send high priority notification");
+    }
+  };
+
+  const handleCancelAllNotifications = async () => {
+    try {
+      await cancelAllNotifications();
+      Alert.alert("Success", "All scheduled notifications cancelled!");
+    } catch (error) {
+      Alert.alert("Error", "Failed to cancel notifications");
+    }
+  };
+
+  const handleSendPushNotification = async () => {
+    if (!expoPushToken) {
+      Alert.alert(
+        "Error",
+        "No push token available. Make sure you're on a physical device."
+      );
+      return;
+    }
+
+    try {
+      await sendPushNotification(expoPushToken, {
+        title: "Push Notification",
+        body: "This is a push notification sent via Expo Push API!",
+        data: { type: "push" },
+      });
+      Alert.alert("Success", "Push notification sent!");
+    } catch (error) {
+      Alert.alert("Error", "Failed to send push notification");
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
+    <ScrollView style={styles.container}>
+      <ThemedView style={styles.header}>
+        <ThemedText type="title">Push Notification Demo</ThemedText>
         <HelloWave />
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
+
+      <ThemedView style={styles.section}>
+        <ThemedText type="subtitle">Device Info</ThemedText>
+        <ThemedText>Platform: {Platform.OS}</ThemedText>
         <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
+          Push Token: {expoPushToken ? "Available" : "Not available"}
         </ThemedText>
+        {isLoading && (
+          <ThemedText style={styles.loadingText}>Loading...</ThemedText>
+        )}
+        {error && (
+          <ThemedText style={styles.errorText}>Error: {error}</ThemedText>
+        )}
+        {expoPushToken && (
+          <ThemedText style={styles.tokenText} numberOfLines={2}>
+            {expoPushToken}
+          </ThemedText>
+        )}
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
+
+      <ThemedView style={styles.section}>
+        <ThemedText type="subtitle">Local Notifications</ThemedText>
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={handleSendImmediateNotification}
+        >
+          <ThemedText style={styles.buttonText}>
+            Send Immediate Notification
+          </ThemedText>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={handleSendScheduledNotification}
+        >
+          <ThemedText style={styles.buttonText}>
+            Send Scheduled (5s) Notification
+          </ThemedText>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, styles.highPriorityButton]}
+          onPress={handleSendHighPriorityNotification}
+        >
+          <ThemedText style={styles.buttonText}>
+            Send High Priority Notification
+          </ThemedText>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, styles.dangerButton]}
+          onPress={handleCancelAllNotifications}
+        >
+          <ThemedText style={styles.buttonText}>
+            Cancel All Notifications
+          </ThemedText>
+        </TouchableOpacity>
+      </ThemedView>
+
+      <ThemedView style={styles.section}>
+        <ThemedText type="subtitle">Push Notifications</ThemedText>
+        <ThemedText style={styles.note}>
+          Note: Push notifications require a physical device and proper Expo
+          project setup
+        </ThemedText>
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={handleSendPushNotification}
+        >
+          <ThemedText style={styles.buttonText}>
+            Send Push Notification
+          </ThemedText>
+        </TouchableOpacity>
+      </ThemedView>
+
+      <ThemedView style={styles.section}>
+        <ThemedText type="subtitle">
+          Scheduled Notifications ({scheduledNotifications.length})
+        </ThemedText>
+        {scheduledNotifications.length > 0 ? (
+          scheduledNotifications.map((notif, index) => (
+            <ThemedView key={index} style={styles.notificationItem}>
+              <ThemedText style={styles.notificationTitle}>
+                {notif.content.title}
+              </ThemedText>
+              <ThemedText style={styles.notificationBody}>
+                {notif.content.body}
+              </ThemedText>
+            </ThemedView>
+          ))
+        ) : (
+          <ThemedText>No scheduled notifications</ThemedText>
+        )}
+      </ThemedView>
+
+      {lastNotification && (
+        <ThemedView style={styles.section}>
+          <ThemedText type="subtitle">Last Received Notification</ThemedText>
+          <ThemedView style={styles.notificationItem}>
+            <ThemedText style={styles.notificationTitle}>
+              {lastNotification.request.content.title}
+            </ThemedText>
+            <ThemedText style={styles.notificationBody}>
+              {lastNotification.request.content.body}
+            </ThemedText>
+            <ThemedText style={styles.notificationData}>
+              Data: {JSON.stringify(lastNotification.request.content.data)}
+            </ThemedText>
+          </ThemedView>
+        </ThemedView>
+      )}
+
+      <ThemedView style={styles.section}>
         <Link href="/modal">
           <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
+            <ThemedText type="subtitle">Explore More</ThemedText>
           </Link.Trigger>
           <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
         </Link>
-
         <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
+          Check out the modal screen for additional features.
         </ThemedText>
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    padding: 16,
   },
-  stepContainer: {
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 24,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  section: {
+    marginBottom: 24,
+    padding: 16,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+  },
+  button: {
+    backgroundColor: "#007AFF",
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 4,
+    alignItems: "center",
+  },
+  highPriorityButton: {
+    backgroundColor: "#FF3B30",
+  },
+  dangerButton: {
+    backgroundColor: "#FF9500",
+  },
+  buttonText: {
+    color: "white",
+    fontWeight: "600",
+  },
+  tokenText: {
+    fontSize: 12,
+    fontFamily: "monospace",
+    backgroundColor: "rgba(0, 0, 0, 0.1)",
+    padding: 8,
+    borderRadius: 4,
+    marginTop: 8,
+  },
+  note: {
+    fontStyle: "italic",
+    marginBottom: 12,
+    fontSize: 12,
+  },
+  notificationItem: {
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    padding: 12,
+    borderRadius: 6,
+    marginVertical: 4,
+  },
+  notificationTitle: {
+    fontWeight: "600",
+    marginBottom: 4,
+  },
+  notificationBody: {
+    marginBottom: 4,
+  },
+  notificationData: {
+    fontSize: 12,
+    fontFamily: "monospace",
+    opacity: 0.7,
+  },
+  loadingText: {
+    color: "#007AFF",
+    fontStyle: "italic",
+    marginTop: 4,
+  },
+  errorText: {
+    color: "#FF3B30",
+    fontStyle: "italic",
+    marginTop: 4,
   },
 });
